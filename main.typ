@@ -32,8 +32,8 @@
   color: blue,
 
   header: [],
-  // footer-right: [],
-  config-common(handout: true),
+  footer-right: [],
+  // config-common(handout: true),
 )
 #let author-list(authors, affiliations, width: 100%, author-spacing: 0em) = align(center)[
   #show: block.with(width: width)
@@ -123,7 +123,7 @@
 #let Decap = math.sans("Decap")
 #let sk = math.sans("sk")
 #let pk = math.sans("pk")
-// In Diffie-Hellman, the public key is A = g^a. (Single letters are not looked
+// In Diffie-Hellman, the public key is A = g^x. (Single letters are not looked
 // up in math mode, hence the longer name; use it as `#Apk`.)
 #let Apk = $A$
 
@@ -244,10 +244,10 @@
 )
 #let generic-kem-picture = kem-picture(..generic-kem-args)
 
-// Diffie-Hellman: pk = A = g^a, c = B = g^b, k = g^(a b).
+// Diffie-Hellman: pk = A = g^x, c = B = g^y, k = g^(x y).
 #let dh-kem-args = (
-  [$a <- ZZ_p$, $#Apk := g^a$ \ $k := B^a$],
-  [$b <- ZZ_p$, $B := g^b$ \ $k := #Apk^b$],
+  [$x <- ZZ_p$, $#Apk := g^x$ \ $k := B^x$],
+  [$y <- ZZ_p$, $B := g^y$ \ $k := #Apk^y$],
   Apk,
   $B$,
 )
@@ -274,8 +274,8 @@
 #let dh-game = (
   body: [
     *Diffie-Hellman* \
-    $a, b <- ZZ_p$ \
-    $A := g^a$, $B := g^b$
+    $x, y <- ZZ_p$ \
+    $A := g^x$, $B := g^y$
   ],
   send: $A, B$,
   receive: $K$,
@@ -407,7 +407,7 @@
 #kem-picture(..combiner-args)
 
 - *Combiner*: run both KEMs, $k := HRO(k_DH, k_PQ, c_DH, c_PQ)$
-  - Security best of both worlds!
+  - Security "best of both worlds"!
 
 == Formal security of combiners
 
@@ -433,7 +433,7 @@
   column-gutter: 1em,
   align: center,
   uncover("2-", guarantee-box(rgb("#eef2f7"), rgb("#7f97ad"))[
-    #text(size: 0.85em)[*Classical*: *strongest* component]
+    #text(size: 0.85em)[*Standard*: *strongest* component]
     $ Adv_Comb lt.eq min {Adv_DH, Adv_PQ} $
   ]),
   uncover("3-", guarantee-box(rgb("#eaf6ec"), rgb("#5f9e6e"))[
@@ -477,9 +477,10 @@
 - *Assumptions*: each KEM rests on a security assumption, e.g. DH or lattices
 - *Idea*: reduce $Comb$ to a _joint_ assumption on both
   $ Adv_Comb lt.eq joint $ #pause
-  - Joint game: Eve must break _both_ at the same time (made precise later)
-    #pause
-- *Never worse*: $joint lt.eq min {Adv_DH, Adv_PQ}$
+  #pause
+- *Never worse*: $joint lt.eq min {Adv_DH, Adv_PQ}$ #pause
+- *Potentially much better*: for unrelated assumptions
+  $ joint approx Adv_DH dot Adv_PQ $
 
 == Difficulties with black-box KEMs
 
@@ -566,7 +567,7 @@
 - *Framework*: combined key $k := HRO(k_1, k_2, c_1, c_2)$, where some ciphertexts
   may be left out
   - Covers X-Wing (DH + ML-KEM), StarHunters, and a GHP combiner #pause
-- *FO + FO*: IND-CCA security of $Comb$ from the _joint_ security of the
+- *FO + FO* (e.g. ML-KEM + HQC): IND-CCA security of $Comb$ from the _joint_ security of the
   underlying PKEs #pause
 - *FO + DH*: breaking X-Wing requires breaking the underlying lattice PKE _and_ Diffie--Hellman.
 
@@ -676,9 +677,9 @@
 == Hardness of Diffie-Hellman in GGM
 
 - *Generic group*: Eve only sees random labels for group elements #pause
-- *Known form*: Eve's elements are $g^(alpha + beta x)$, $alpha, beta$ known,
+- *Known form*: Eve's labels represent $g^(alpha + beta x)$, $alpha, beta$ known,
   $x$ the secret #pause
-- *Collision*: two different elements with the same label reveal $x$
+- *Collision*: same label for two different representations: solve for $x$
   - Without a collision, Eve learns _almost_ nothing about $x$ #pause
 - *Statistical*: $q$ queries give $approx q^2$ collision opportunities
   $ Adv_DH lt.eq q^2 \/ p $
@@ -689,8 +690,8 @@
 - *Our case*: DH is _statistical_ (collisions), $Pi$ is _computational_ #pause
 - *Trick*: simulate DH, fix the DH secret _late_, _plant_ a collision
   - The run looks like one where Eve broke DH
-  - Only $Pi$ is real: solved as often as when Eve really breaks DH #pause
-- *Result*: no repetitions, almost no loss in running time
+  - Only $Pi$ is real: solved as often as when Eve really breaks DH
+  $ Pr["both"] = Pr["DH"] dot Pr[Pi | "DH"] lt.eq Adv_DH dot Adv_Pi $ #pause
 
 == Application to X-Wing
 
@@ -707,12 +708,12 @@
 
 == Conclusion: security _beyond_ the strongest component
 
-- *FO + FO*, e.g. two post-quantum KEMs
+- *FO + FO*, e.g. two post-quantum KEMs: _joint_ assumption
   $
     Adv_Comb^INDCCA lt.eq
     Adv_(xored(PKE_1, PKE_2))^INDCPA
   $
-- *FO + DH*, e.g. X-Wing, for $q$ queries
+- *FO + DH*, e.g. X-Wing: the hoped-for _product_ bound (GGM)
   $
     Adv_(sans("X-Wing"))^INDCCA lt.eq
     Adv_(tensor(DH, hat(PKE)))
