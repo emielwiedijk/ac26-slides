@@ -128,23 +128,33 @@
 #let Apk = $X$
 
 // A party in a box (its state is private): picture, name and the algorithms
-// it runs. Both parties have the same box size.
+// it runs. Both parties have the same box size. A smaller picture
+// (`pic-height`) and a taller box (`box-height`) leave room for more
+// algorithms; the defaults are used on all slides but the combiner.
 #let party-height = 8.2em
-#let party(pos, file, name, label, algorithms) = node(
+#let party(
+  pos,
+  file,
+  name,
+  label,
+  algorithms,
+  pic-height: 4em,
+  box-height: party-height,
+) = node(
   pos,
   // Top-aligned, so the pictures and names line up in both boxes.
   box(
-    height: party-height - 1em, // minus the insets
+    height: box-height - 1em, // minus the insets
     align(top + center, stack(
       dir: ttb,
       spacing: 0.5em,
-      image(file, height: 4em),
+      image(file, height: pic-height),
       text(size: 0.75em)[#label \ #text(size: 0.9em, algorithms)],
     )),
   ),
   name: name,
   width: 9em,
-  height: party-height,
+  height: box-height,
   inset: 0.5em,
   stroke: 1pt,
   corner-radius: 4pt,
@@ -155,11 +165,34 @@
 // `alice` and `bob` are the algorithms each party runs; `pk-label` and
 // `c-label` label the arrows. The footprint does not depend on the content,
 // so slides using this picture line up exactly.
-#let kem-diagram(alice, bob, pk-label, c-label) = diagram(
+#let kem-diagram(
+  alice,
+  bob,
+  pk-label,
+  c-label,
+  pic-height: 4em,
+  box-height: party-height,
+) = diagram(
   spacing: (3.5cm, 0cm),
   edge-stroke: 1pt,
-  party((0, 0), "images/alice.png", <alice>, [Alice], alice),
-  party((2, 0), "images/bob.png", <bob>, [Bob], bob),
+  party(
+    (0, 0),
+    "images/alice.png",
+    <alice>,
+    [Alice],
+    alice,
+    pic-height: pic-height,
+    box-height: box-height,
+  ),
+  party(
+    (2, 0),
+    "images/bob.png",
+    <bob>,
+    [Bob],
+    bob,
+    pic-height: pic-height,
+    box-height: box-height,
+  ),
   // Positive shifts: the public key goes on top, the ciphertext below it.
   // Both labels sit above their arrow (for a leftward arrow, that is "right").
   // With `none` for both labels, no arrows are drawn.
@@ -405,27 +438,37 @@
 // looked up in math mode).
 #let DH = math.upright("DH")
 #let PQ = math.upright("PQ")
-// The combiner is a single KEM: one `KGen` and one `Encap`, with both
-// components as input and output.
+// The combiner runs both KEMs and hashes both keys (and ciphertexts).
 #let combiner-args = (
-  [$(pk_DH, sk_DH), (pk_PQ, sk_PQ)$ \ $<- KGen()$],
-  [$(k_DH, c_DH), (k_PQ, c_PQ)$ \ $<- Encap(pk_DH, pk_PQ)$],
-  $(pk_DH, pk_PQ)$,
-  $(c_DH, c_PQ)$,
+  [
+    $(pk_1, sk_1) <- KGen_1()$ \
+    $(pk_2, sk_2) <- KGen_2()$ \
+    $k_1 := Decap_1(sk_1, c_1)$ \
+    $k_2 := Decap_2(sk_2, c_2)$ \
+    $k := HRO(k_1, k_2, c_1, c_2)$
+  ],
+  [
+    $(k_1, c_1) <- Encap_1(pk_1)$ \
+    $(k_2, c_2) <- Encap_2(pk_2)$ \
+    $k := HRO(k_1, k_2, c_1, c_2)$
+  ],
+  $(pk_1, pk_2)$,
+  $(c_1, c_2)$,
 )
 
-#generic-kem-picture
+// Smaller pictures and taller boxes, so all algorithms fit.
+#kem-picture(..combiner-args, pic-height: 3em, box-height: 10em)
 
 
-- *Combiner*: run both KEMs, security "best of both worlds"!
+- *Combiner*: run both KEMs @PKC:GiaHeuPoe18#pause, security "best of both worlds"!
 
-== Formal security of combiners
+== Formalization of combiners: "best of both worlds"
 
 #let Adv = math.sans("Adv")
 #let Comb = math.sans("Comb")
 
-- *Combiner*: $Comb$, built from the two KEMs based on $DH$ and $PQ$
-- *Advantage* $Adv_KEM$: how well an efficient adversary can break KEM
+- *Combiner*: $Comb$, built from the two KEMs $KEM_1$ and $KEM_2$
+// - *Advantage* $Adv_KEM$: how well an efficient adversary can break KEM
 
 // The classical guarantee and the hope side by side, for the contrast: light
 // fills with a darker border, so the black text stays readable.
@@ -443,14 +486,19 @@
   column-gutter: 1em,
   align: center,
   uncover("2-", guarantee-box(rgb("#eef2f7"), rgb("#7f97ad"))[
-    #text(size: 0.85em)[*Standard*: *strongest* component]
-    $ Adv_Comb lt.eq min {Adv_DH, Adv_PQ} $
+    #text(size: 0.85em)[*Standard*: strongest component]
+    #text(size: 0.9em)[$ Adv_Comb lt.eq min {Adv_(KEM_1), Adv_(KEM_2)} $]
   ]),
   uncover("3-", guarantee-box(rgb("#eaf6ec"), rgb("#5f9e6e"))[
-    #text(size: 0.85em)[*Hope*: *both* components]
-    $ Adv_Comb lt.eq Adv_DH dot Adv_PQ $
+    #text(size: 0.85em)[*Hope*: both components]
+    #text(size: 0.9em)[$ Adv_Comb lt.eq Adv_(KEM_1) dot Adv_(KEM_2) $]
   ]),
 )
+
+#uncover("4-")[
+  - *Barrier*: if $KEM_1 = KEM_2$ this would be hardness amplification
+    - Hard: known impossibility results #box[(Dodis et al., TCC '12)]
+]
 
 // == Two post-quantum KEMs
 
@@ -476,20 +524,13 @@
 //   position: top + left,
 // )
 
-== Our approach: joint security
+== Our approach: joint security assumption
 
 #let joint = $Adv_(DH "'and' PQ")$
 
-- *Abstract*: more abstractly we would like $ Adv_(Comb[KEM_1, KEM_2]) lt.eq Adv_(KEM_1) dot.c Adv_(KEM_2) $ #pause hard in general #box[(Dodis et al., TCC '12)] #pause
-- *Assumptions*: each KEM rests on a security assumption, so $ Adv_(KEM_1) <= Adv_(DH),
-  quad Adv_(KEM_2) <= Adv_(PQ) $
-- *Idea*: reduce $Comb$ to a _joint_ assumption on both
-  $ Adv_(Comb[KEM_1, KEM_2]) lt.eq joint #pause attach(approx, t: "heuristically") Adv_DH dot Adv_PQ $
+// Same layout as the previous slide: the KEMs are replaced by their assumptions.
+- *KEM security*: security proof based on a hardness assumption $ Adv_(KEM_1) lt.eq Adv_DH, quad Adv_(KEM_2) lt.eq Adv_PQ $
 
-== Standard vs. joint security
-
-// Same boxes as on "Formal security of combiners".
-#v(1fr)
 #grid(
   columns: (1fr, 1fr),
   column-gutter: 1em,
@@ -503,15 +544,18 @@
     $ Adv_Comb lt.eq joint $
   ]),
 )
-#v(1fr)
+
+#uncover("3-")[
+  - *Heuristically*: $joint approx Adv_DH dot Adv_PQ$
+]
 
 == Difficulties with black-box KEMs
 
 - *Challenge*: KEMs should have IND-CCA security:
-  - Reduction should simulate $Decap(c_1, c_2)$.
+  - Reduction should simulate $Decap$ oracle.
   - Relies on independent security proofs: difficult in a black box #pause
-- *Analysis*: focus on a single proof technique: the
-  *Fujisaki--Okamoto (FO)* transform
+- *Fujisaki--Okamoto (FO)*: focus on single proof technique
+  @PKC:FujOka99 @TCC:HofHovKil17.
   - Used by practically all post-quantum KEMs, e.g. ML-KEM and HQC #pause
 - *Purely conceptual*: combiner executes KEMs without modification
 
@@ -588,16 +632,16 @@
 == Our contributions
 
 - *Framework*: combined key $k$ hash of ciphertexts and both KEM keys.
-  - Covers X-Wing (DH + ML-KEM), StarHunters, and a GHP combiner #pause
+  - Based on @PKC:GiaHeuPoe18 covers X-Wing (DH + ML-KEM) / StarHunters. #pause
 - *FO + FO* (e.g. ML-KEM + HQC): IND-CCA security of $Comb$ from the _joint_ security of the
   underlying PKEs #pause
 - *FO + DH*: breaking X-Wing requires breaking the underlying lattice PKE _and_ Diffie--Hellman.
 
-== Search vs. decision games
+== Joint security: search vs. decision games
 
-- *Search*: Eve must _output_ something, e.g. the decrypted message
-  - Joint version $otensor$: find _both_ solutions #pause
-- *Decision*: Eve needs to distinguish: returns a single _bit_
+- *Search* (OW-CPA): Eve must _output_ something, e.g. the decrypted message
+  - Joint version $otensor$: output _both_ solutions #pause
+- *Decision* (IND-CPA): Eve needs to distinguish: returns a single _bit_
   - Joint version $oplus$: guess the _XOR_ of both bits #pause
   - Independent guesses: advantages multiply
   - Knowing only one of the bits gives no advantage
@@ -674,8 +718,8 @@
 #align(center, text(size: 0.8em, overview))
 
 #pause
-- *Difficulty*: existing FO proofs abort once Eve queries the challenge key
-  - Jointly, Eve may query only _one_ key: existing reductions fail
+- *Difficulty*: FO proofs abort once Eve queries the challenge key
+  - Jointly, Eve may query only _one_ component: existing reductions fail
 
 == Hybrid combiners: DH + FO
 
@@ -698,7 +742,7 @@
   $
 
 == Statistical meets computational
-- *Our case*: Combining $DH$ (statistical in GGM) with search problem $Pi$ (computational) #pause
+- *Our case*: combining $DH$ (statistical in GGM) with search problem $Pi$ (computational) #pause
 - *Generic reduction*: run Eve many times until she breaks _both_ #pause
 - *Trick*: "force" Eve to win in the GGM, to extract solution to $Pi$
   $ Pr["both"] = Pr["DH"] dot Pr[Pi | "DH"] lt.eq Adv_DH dot Adv_Pi $ #pause
@@ -743,3 +787,6 @@
 
 
 #align(center)[*Thank you for your attention!*]
+
+== Bibliography
+#bibliography("combiners.bib")
