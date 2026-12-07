@@ -1,21 +1,6 @@
-// Get Polylux from the official package repository
+// Slides with Touying, diagrams with Fletcher.
 #import "@preview/touying:0.8.0": *
-#import "@preview/cetz:0.5.2"
 #import "@preview/fletcher:0.5.8": diagram, edge, node
-
-// #show: thm-rules        // Must include!
-
-#let thm-env(supplement) = (..args) => {
-  let pos = args.pos()
-  let (name, body) = if pos.len() == 2 { pos } else { (none, pos.first()) }
-  block(width: 100%)[
-    *#supplement#if name != none [ (#name)].* #body
-  ]
-}
-#let theorem = thm-env("Theorem")
-#let lemma = thm-env("Lemma")
-#let definition = thm-env("Definition")
-#let corollary = thm-env("Corollary")
 
 #set cite(style: "alphanumeric")
 #let list-spacing = 1.2em
@@ -102,17 +87,15 @@
 #let KEM = math.sans("KEM")
 #let INDCPA = math.sans("IND-CPA")
 #let INDCCA = math.sans("IND-CCA")
-#let OWPCCA = math.sans("OW-PCCA")
 #let OWCPA = math.sans("OW-CPA")
-// The random oracles of the FO transform and of the combiner.
-#let GRO = math.sans("G")
+// The random oracle of the combiner.
 #let HRO = math.sans("H")
 // As ordinary symbols, so there is no space before the following hyphen.
 #let otensor = math.class("normal", math.times.o)
 #let oplus = math.class("normal", math.plus.o)
-// Joint games, as in Adv_(tensor(DH, PQ)): built in code, so the spacing
+// Joint games, as in Adv_(tensored(DH, PQ)): built in code, so the spacing
 // around the operator does not depend on what is combined.
-#let tensor(a, b) = $#a#h(0.12em)#otensor#h(0.12em)#b$
+#let tensored(a, b) = $#a#h(0.12em)#otensor#h(0.12em)#b$
 #let xored(a, b) = $#a#h(0.12em)#oplus#h(0.12em)#b$
 // Brackets that do not grow with the hats.
 #let of(body) = math.lr($bracket.l body bracket.r$, size: 1em)
@@ -123,9 +106,45 @@
 #let Decap = math.sans("Decap")
 #let sk = math.sans("sk")
 #let pk = math.sans("pk")
-// In Diffie-Hellman, the public key is A = g^x. (Single letters are not looked
-// up in math mode, hence the longer name; use it as `#Apk`.)
-#let Apk = $X$
+
+#let Adv = math.sans("Adv")
+#let Comb = math.sans("Comb")
+// Subscripts for the two component KEMs (multi-letter names, so they are
+// looked up in math mode).
+#let DH = math.upright("DH")
+#let PQ = math.upright("PQ")
+// The joint assumption, before the joint games are introduced.
+#let joint = $Adv_(DH "'and' PQ")$
+#let XWing = math.sans("X-Wing")
+#let MLKEM = math.sans("ML-KEM")
+// The FO transforms (single letters are not looked up in math mode, hence
+// the longer names).
+#let Ttr = math.sans("T")
+#let Utr = math.sans("U")
+#let FOtr = math.sans("FO")
+// The advantage against Diffie-Hellman in the generic group model.
+#let ggm-dh = $q^2 \/ p$
+// The X-Wing bound, on the X-Wing and the conclusion slides.
+#let xwing-bound = $
+  Adv_XWing^INDCCA lt.eq
+  Adv_(tensored(DH, hat(PKE)))
+  attach(lt.eq, t: "GGM")
+  Adv_(hat(PKE))^OWCPA dot #ggm-dh
+$
+
+// The classical guarantee and the hope side by side, for the contrast: light
+// fills with a darker border, so the black text stays readable.
+#let guarantee-box(fill, stroke, body) = block(
+  width: 100%,
+  height: 4.4em,
+  inset: (x: 0.6em, y: 0.6em),
+  radius: 6pt,
+  fill: fill,
+  stroke: 1pt + stroke,
+  align(center + top, body),
+)
+#let standard-box = guarantee-box.with(rgb("#eef2f7"), rgb("#7f97ad"))
+#let hope-box = guarantee-box.with(rgb("#eaf6ec"), rgb("#5f9e6e"))
 
 // A party in a box (its state is private): picture, name and the algorithms
 // it runs. Both parties have the same box size. A smaller picture
@@ -282,11 +301,11 @@
 )
 #let generic-kem-picture = kem-picture(..generic-kem-args)
 
-// Diffie-Hellman: pk = A = g^x, c = B = g^y, k = g^(x y).
+// Diffie-Hellman: pk = X = g^x, c = Y = g^y, k = g^(x y).
 #let dh-kem-args = (
-  [$x <- ZZ_p$, $#Apk := g^x$ \ $k := B^x$],
-  [$y <- ZZ_p$, $B := g^y$ \ $k := #Apk^y$],
-  Apk,
+  [$x <- ZZ_p$, $X := g^x$ \ $k := B^x$],
+  [$y <- ZZ_p$, $B := g^y$ \ $k := X^y$],
+  $X$,
   $Y$,
 )
 #let dh-kem-picture = kem-picture(..dh-kem-args)
@@ -299,6 +318,7 @@
   ..generic-kem-args,
 )
 
+// Helpers for the commented-out slide "Joint security games" below.
 // One game: what the challenger does, what it sends, and what it expects back.
 #let pke-game(name, m, c, space, enc, key, answer) = (
   body: [
@@ -309,16 +329,6 @@
   send: $#key, #c$,
   receive: answer,
 )
-#let dh-game = (
-  body: [
-    *Diffie-Hellman* \
-    $x, y <- ZZ_p$ \
-    $X := g^x$, $Y := g^y$
-  ],
-  send: $X, Y$,
-  receive: $K$,
-)
-
 // Two games, played by a single adversary.
 #let tensor-game(top, bottom) = {
   let row(i, y, game) = {
@@ -434,10 +444,6 @@
 
 == KEM combiners: use both!
 
-// Subscripts for the two component KEMs (multi-letter names, so they are
-// looked up in math mode).
-#let DH = math.upright("DH")
-#let PQ = math.upright("PQ")
 // The combiner runs both KEMs and hashes both keys (and ciphertexts).
 #let combiner-args = (
   [
@@ -464,32 +470,19 @@
 
 == Formalization of combiners: "best of both worlds"
 
-#let Adv = math.sans("Adv")
-#let Comb = math.sans("Comb")
-
 - *Combiner*: $Comb$, built from the two KEMs $KEM_1$ and $KEM_2$
 // - *Advantage* $Adv_KEM$: how well an efficient adversary can break KEM
 
-// The classical guarantee and the hope side by side, for the contrast: light
-// fills with a darker border, so the black text stays readable.
-#let guarantee-box(fill, stroke, body) = block(
-  width: 100%,
-  height: 4.4em,
-  inset: (x: 0.6em, y: 0.6em),
-  radius: 6pt,
-  fill: fill,
-  stroke: 1pt + stroke,
-  align(center + top, body),
-)
+// The classical guarantee and the hope side by side, for the contrast.
 #grid(
   columns: (1fr, 1fr),
   column-gutter: 1em,
   align: center,
-  uncover("2-", guarantee-box(rgb("#eef2f7"), rgb("#7f97ad"))[
+  uncover("2-", standard-box[
     #text(size: 0.85em)[*Standard*: strongest component]
     #text(size: 0.9em)[$ Adv_Comb lt.eq min {Adv_(KEM_1), Adv_(KEM_2)} $]
   ]),
-  uncover("3-", guarantee-box(rgb("#eaf6ec"), rgb("#5f9e6e"))[
+  uncover("3-", hope-box[
     #text(size: 0.85em)[*Hope*: both components]
     #text(size: 0.9em)[$ Adv_Comb lt.eq Adv_(KEM_1) dot Adv_(KEM_2) $]
   ]),
@@ -526,8 +519,6 @@
 
 == Our approach: joint security assumption
 
-#let joint = $Adv_(DH "'and' PQ")$
-
 // Same layout as the previous slide: the KEMs are replaced by their assumptions.
 - *KEM security*: security proof based on a hardness assumption $ Adv_(KEM_1) lt.eq Adv_DH, quad Adv_(KEM_2) lt.eq Adv_PQ $
 
@@ -535,11 +526,11 @@
   columns: (1fr, 1fr),
   column-gutter: 1em,
   align: center,
-  guarantee-box(rgb("#eef2f7"), rgb("#7f97ad"))[
+  standard-box[
     #text(size: 0.85em)[*Standard*: one assumption]
     $ Adv_Comb lt.eq min {Adv_DH, Adv_PQ} $
   ],
-  uncover("2-", guarantee-box(rgb("#eaf6ec"), rgb("#5f9e6e"))[
+  uncover("2-", hope-box[
     #text(size: 0.85em)[*Our goal*: joint assumption]
     $ Adv_Comb lt.eq joint $
   ]),
@@ -608,11 +599,11 @@
   fo-scheme(2, $KEM$, [IND-CCA]),
   ..if split {
     (
-      ..fo-step(0, 1, $sans("T")$, note: [derandomize]),
-      ..fo-step(1, 2, $sans("U")$, note: [hash]),
+      ..fo-step(0, 1, $Ttr$, note: [derandomize]),
+      ..fo-step(1, 2, $Utr$, note: [hash]),
     )
   } else {
-    fo-step(0, 2, $sans("FO")$)
+    fo-step(0, 2, $FOtr$)
   },
 )
 
@@ -635,7 +626,7 @@
   - Based on @PKC:GiaHeuPoe18 covers X-Wing (DH + ML-KEM) / StarHunters. #pause
 - *FO + FO* (e.g. ML-KEM + HQC): IND-CCA security of $Comb$ from the _joint_ security of the
   underlying PKEs #pause
-- *FO + DH*: breaking X-Wing requires breaking the underlying lattice PKE _and_ Diffie--Hellman.
+- *FO + DH*: breaking X-Wing requires breaking the underlying lattice PKE _and_ Diffie-Hellman.
 
 == Joint security: search vs. decision games
 
@@ -723,9 +714,9 @@
 
 == Hybrid combiners: DH + FO
 
-- *X-Wing*: Diffie--Hellman + ML-KEM, but DH is _not_ FO-based #pause
+- *X-Wing*: Diffie-Hellman + ML-KEM, but DH is _not_ FO-based #pause
 - *Observation*: hashing the DH key is similar to the U transform.
-  $ sans("X-Wing") approx Comb[sans("U")[DH], sans("ML-KEM")] $ #pause
+  $ XWing approx Comb[Utr[DH], MLKEM] $ #pause
 - *Same proof*: IND-CCA security of X-Wing from the _joint_ one-wayness of DH and the underlying lattice PKE.
 
 == The generic group model: product bound
@@ -735,10 +726,10 @@
   only through an oracle #pause
 // Theorem 2 of the paper.
 - *Theorem*: _any_ computational search problem $Pi$ gets a product bound with
-  Diffie--Hellman with $q$ queries to GGM
+  Diffie-Hellman with $q$ queries to GGM
   $
-    Adv_(tensor(DH, Pi)) lt.eq
-    Adv_Pi dot underbrace(q^2 \/ p, Adv_DH)
+    Adv_(tensored(DH, Pi)) lt.eq
+    Adv_Pi dot underbrace(#ggm-dh, Adv_DH)
   $
 
 == Statistical meets computational
@@ -755,20 +746,15 @@
 // - *Collision*: same label for two different representations: solve for $x$
 //   - Without a collision, Eve learns _almost_ nothing about $x$ #pause
 // - *Statistical*: $q$ queries give $approx q^2$ collision opportunities
-//   $ Adv_DH lt.eq q^2 \/ p $
+//   $ Adv_DH lt.eq #ggm-dh $
 
 == Application to X-Wing
 
-- *X-Wing*: Diffie--Hellman + ML-KEM.
+- *X-Wing*: Diffie-Hellman + ML-KEM.
   #pause
 - Let $Pi :=$ one-wayness of $hat(PKE)$, the underlying lattice PKE #pause
 - *GGM hardness of X-Wing*: for $q$ GGM queries
-  $
-    Adv_(sans("X-Wing"))^INDCCA lt.eq
-    Adv_(tensor(DH, hat(PKE)))
-    attach(lt.eq, t: "GGM")
-    Adv_(hat(PKE))^OWCPA dot q^2 \/ p
-  $
+  #xwing-bound
 
 == Conclusion: security _beyond_ the strongest component
 
@@ -778,12 +764,7 @@
     Adv_(xored(PKE_1, PKE_2))^INDCPA
   $ #pause
 - *FO + DH*, e.g. X-Wing: the hoped-for _product_ bound (GGM)
-  $
-    Adv_(sans("X-Wing"))^INDCCA lt.eq
-    Adv_(tensor(DH, hat(PKE)))
-    attach(lt.eq, t: "GGM")
-    Adv_(hat(PKE))^OWCPA dot q^2 \/ p
-  $ #pause
+  #xwing-bound #pause
 
 
 #align(center)[*Thank you for your attention!*]
