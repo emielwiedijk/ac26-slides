@@ -155,7 +155,7 @@ $
 // it runs. Both parties have the same box size. A smaller picture
 // (`pic-height`) and a taller box (`box-height`) leave room for more
 // algorithms; the defaults are used on all slides but the combiner.
-#let party-height = 8.2em
+#let party-height = 7em
 #let party(
   pos,
   file,
@@ -194,7 +194,7 @@ $
   bob,
   pk-label,
   c-label,
-  pic-height: 4em,
+  pic-height: 3em,
   box-height: party-height,
 ) = diagram(
   spacing: (3.5cm, 0cm),
@@ -403,43 +403,38 @@ $
 - *Goal*: Alice and Bob want to establish a shared key $k$ #pause
 - *Tool*: Key Encapsulation Mechanism (KEM) $= (KGen, Encap, Decap)$
 
-== Classical cryptography: Diffie-Hellman
+== Classical cryptography: Diffie-Hellman (DH) KEM
 
-// The title does not give away the answer to the question in the first step.
-// Same picture as before; it becomes concrete in the second step. In the third
-// step Alice speaks up, in the space where the bullets were.
-// The alternatives take the space of the largest one, so nothing moves.
+#let dh-group = [- *Group*: $g$ generates a cyclic group $GG$ of prime order $p$]
+#let dh-assumption = [- *Diffie-Hellman assumption* (computational): seeing only $X=g^x$, $Y=g^y$, Eve cannot compute $k = g^(x y)$]
 #alternatives-match(
   (
     "1": [
-      #generic-kem-picture
-      - *Question*: Which KEM should Alice and Bob use?
+      #dh-kem-picture
+
+      #dh-group
     ],
     "2": [
       #dh-kem-picture
-      - *Question*: Which KEM should Alice and Bob use?
-      - *Diffie-Hellman (DH)*: $g$ generates a cyclic group $GG$ of prime order $p$
+
+      #dh-group
+      #dh-assumption
     ],
     "3": kem-picture(..dh-kem-args, bubble: [But what about \ quantum computers?]),
   ),
   position: top + left,
 )
-
-== Post-quantum cryptography
+== Post-quantum cryptography: ML-KEM
 
 // Same structure as the previous slide; this time Bob speaks up.
 #alternatives-match(
   (
     "1": [
-      #generic-kem-picture
-      - *Post-quantum cryptography*: believed to resist quantum computers
-    ],
-    "2": [
       #mlkem-picture()
       - *Post-quantum cryptography*: believed to resist quantum computers
       - *ML-KEM*: NIST-standardized lattice-based KEM
     ],
-    "3": mlkem-picture(
+    "2": mlkem-picture(
       bubble: [But what if the lattice assumptions \ are weaker than we think?],
       bubble-side: right,
     ),
@@ -471,11 +466,11 @@ $
 #kem-picture(..combiner-args, pic-height: 3em, box-height: 10em)
 
 
-- *Combiner*: run both KEMs @PKC:GiaHeuPoe18, security "best of both worlds"!
+- *Combiner*: run both KEMs and hash @PKC:GiaHeuPoe18, "best of both worlds"!
 
 == Formalization of combiners: "best of both worlds"
 
-- *Combiner*: $Comb$, built from the two KEMs $KEM_1$ and $KEM_2$
+- *Combiner*: analyze $Comb$, built from $KEM_1$ and $KEM_2$ #pause
 // - *Advantage* $Adv_KEM$: how well an efficient adversary can break KEM
 
 // The classical guarantee and the hope side by side, for the contrast.
@@ -483,20 +478,20 @@ $
   columns: (1fr, 1fr),
   column-gutter: 1em,
   align: center,
-  uncover("2-", standard-box(
+  standard-box(
     [*Standard*: strongest component],
     $ Adv_Comb lt.eq min {Adv_(KEM_1), Adv_(KEM_2)} $,
-  )),
-  uncover("3-", hope-box(
+  ),
+  [#pause #hope-box(
     [*Hope*: both components],
     $ Adv_Comb lt.eq Adv_(KEM_1) dot Adv_(KEM_2) $,
-  )),
+  )],
 )
+#pause
 
-#uncover("4-")[
-  - *Barrier*: if $KEM_1 = KEM_2$ this would be hardness amplification
-    - Hard: known impossibility results @TCC:DJMW12
-]
+- *Why*: better bounds if both are weaker than expected, but not broken #pause
+- *Barrier*: if $KEM_1 = KEM_2$ this would be hardness amplification
+  - Hard: known impossibility results @TCC:DJMW12
 
 // == Two post-quantum KEMs
 
@@ -551,10 +546,21 @@ $
   - Each KEM simulates $Decap$ in its own proof. #pause
   - No generic way to combine them.  #pause
 - *Fujisaki-Okamoto (FO)*: construction for $INDCCA$ @C:FujOka99 @TCC:HofHovKil17
-  - Analyze KEMs built from the FO transform.
+  - Analyze FO-based KEMs in the Random Oracle Model.
   - Used by practically all post-quantum KEMs, e.g. ML-KEM and HQC #pause
 - *Construction unchanged*: only the _proof_ uses the FO structure
 
+
+== Our contributions
+
+- *Combiner framework*: derive the key as $K := HRO(k_1, k_2, (c_i)_(i in S))$ \
+  for any subset $S subset.eq {1, 2}$ of the ciphertexts
+  - Generalizes @PKC:GiaHeuPoe18; applies to X-Wing~@CiC:BCDKSV24;
+    and StarHunters~@Z:COSS26 #pause
+- *FO + DH*: breaking X-Wing requires breaking the underlying lattice PKE _and_
+  Diffie-Hellman #pause
+- *FO + FO* (e.g. ML-KEM + HQC): $INDCCA$ security of $Comb$ from the _joint_ security of the
+  underlying PKEs
 
 == The Fujisaki-Okamoto (FO) transform
 
@@ -625,16 +631,6 @@ $
 
 #v(1fr)
 
-== Our contributions
-
-- *Framework*: combined key $k$ is a hash of both KEM keys and (some~of) the
-  ciphertexts
-  - Generalizes @PKC:GiaHeuPoe18; covers X-Wing (DH + ML-KEM) @CiC:BCDKSV24
-    and StarHunters @Z:COSS26 #pause
-- *FO + FO* (e.g. ML-KEM + HQC): $INDCCA$ security of $Comb$ from the _joint_ security of the
-  underlying PKEs #pause
-- *FO + DH*: breaking X-Wing requires breaking the underlying lattice PKE _and_
-  Diffie-Hellman
 
 == Joint security: search vs. decision games
 
@@ -732,30 +728,32 @@ $
   Adv_(tensored(DH, hat(PKE)))^OWCPA
 $
 
-== The generic group model: product bound
+== The generic group model: product theorem
 
-- *Product bound for X-Wing*: proof in an idealized model #pause
 - *Generic group model (GGM)*: group elements are random encodings, group operation through an oracle @EC:Shoup97 #pause
 // Theorem 2 of the paper.
-- *Theorem*: for _any_ computational search problem $Pi$ and Eve making $q$
-  group queries
+- *Theorem*: for _any_ computational search problem $Pi$ and adversary $cal(A)$ against $tensored(DH, Pi)$ making $q$
+  group queries there exists a $cal(B)$:
   $
-    Adv_(tensored(DH, Pi)) lt.eq
-    Adv_Pi dot underbrace(#ggm-dh, Adv_DH)
-  $
+    Adv_(tensored(DH, Pi))(cal(A)) lt.eq
+    underbrace(#ggm-dh, Adv_DH) dot Adv_Pi (cal(B))
+  $ #pause
+- *Efficient*: $cal(B)$ runs $cal(A)$ only once, unlike generic reductions
 
-== Proof idea: statistical meets computational
 
-- *Generic approach*: run Eve $approx 1 \/ (Adv_DH dot Adv_Pi)$ times until
-  she breaks _both_ (the event $S_DH and S_Pi$) #pause
-- *GGM approach*: reduction $cal(B)$ simulates the GGM
-  such that Eve solves DH ($S_DH$): her view is a real run _conditioned_ on solving DH
-  $
-    Adv_(tensored(DH, Pi)) = Pr[S_DH and S_Pi] & = underbrace(Pr[S_DH], lt.eq Adv_DH)
-                                                 dot underbrace(Pr[S_Pi | S_DH], = Pr[cal(B) "solves" Pi] lt.eq Adv_Pi) \
-                                               & lt.eq Adv_DH dot Adv_Pi
-  $
-- *Efficient*: $cal(B)$ runs Eve only once: (almost) no loss in running time!
+
+// == Proof idea: statistical meets computational
+
+// - *Generic approach*: run Eve $approx 1 \/ (Adv_DH dot Adv_Pi)$ times until
+//   she breaks _both_ (the event $S_DH and S_Pi$) #pause
+// - *GGM approach*: reduction $cal(B)$ simulates the GGM
+//   such that Eve solves DH ($S_DH$): her view is a real run _conditioned_ on solving DH
+//   $
+//     Adv_(tensored(DH, Pi)) = Pr[S_DH and S_Pi] & = underbrace(Pr[S_DH], lt.eq Adv_DH)
+//                                                  dot underbrace(Pr[S_Pi | S_DH], = Pr[cal(B) "solves" Pi] lt.eq Adv_Pi) \
+//                                                & lt.eq Adv_DH dot Adv_Pi
+//   $
+// - *Efficient*: $cal(B)$ runs Eve only once: (almost) no loss in running time!
 
 // == Hardness of Diffie-Hellman in GGM
 
