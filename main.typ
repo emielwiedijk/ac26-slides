@@ -125,7 +125,7 @@
 #let pk = math.sans("pk")
 // In Diffie-Hellman, the public key is A = g^x. (Single letters are not looked
 // up in math mode, hence the longer name; use it as `#Apk`.)
-#let Apk = $A$
+#let Apk = $X$
 
 // A party in a box (its state is private): picture, name and the algorithms
 // it runs. Both parties have the same box size.
@@ -249,7 +249,7 @@
   [$x <- ZZ_p$, $#Apk := g^x$ \ $k := B^x$],
   [$y <- ZZ_p$, $B := g^y$ \ $k := #Apk^y$],
   Apk,
-  $B$,
+  $Y$,
 )
 #let dh-kem-picture = kem-picture(..dh-kem-args)
 
@@ -275,9 +275,9 @@
   body: [
     *Diffie-Hellman* \
     $x, y <- ZZ_p$ \
-    $A := g^x$, $B := g^y$
+    $X := g^x$, $Y := g^y$
   ],
-  send: $A, B$,
+  send: $X, Y$,
   receive: $K$,
 )
 
@@ -404,9 +404,10 @@
   $(c_DH, c_PQ)$,
 )
 
-#kem-picture(..combiner-args)
+#generic-kem-picture
 
-- *Combiner*: run both KEMs, $k := HRO(k_DH, k_PQ, c_DH, c_PQ)$
+
+- *Combiner*: run both KEMs, hash their keys
   - Security "best of both worlds"!
 
 == Formal security of combiners
@@ -443,7 +444,7 @@
 )
 
 #uncover("4-")[
-  - *Barrier*: hardness amplification fails in general #box[(Dodis et al., TCC '12)]
+  - *Product bound*: hard in general #box[(Dodis et al., TCC '12)]
 ]
 
 // == Two post-quantum KEMs
@@ -472,25 +473,25 @@
 
 == Our approach: joint security
 
-#let joint = $Adv_(tensor(DH, PQ))$
+#let joint = $Adv_(DH "and lattice")$
 
-- *Assumptions*: each KEM rests on a security assumption, e.g. DH or lattices
+- *Assumptions*: each KEM rests on a security assumption
 - *Idea*: reduce $Comb$ to a _joint_ assumption on both
   $ Adv_Comb lt.eq joint $ #pause
   #pause
-- *Never worse*: $joint lt.eq min {Adv_DH, Adv_PQ}$ #pause
+- *Never worse*: $joint lt.eq min {Adv_DH, Adv_"lattice"}$ #pause
 - *Potentially much better*: for unrelated assumptions
   $ joint approx Adv_DH dot Adv_PQ $
 
 == Difficulties with black-box KEMs
 
-- *Challenge*: joint security needs _one_ proof covering both KEMs
-  - Combining two arbitrary security proofs is hard in general #pause
+- *Challenge*: KEMs should have IND-CCA security: 
+  - Reduction should simulate $Decap(c_1, c_2)$.
+  - Relies on independent security proofs: difficult in a black box #pause
 - *Analysis*: focus on a single proof technique: the
   *Fujisaki--Okamoto (FO)* transform
-  - Turns public-key encryption (PKE) into a KEM
   - Used by practically all post-quantum KEMs, e.g. ML-KEM and HQC #pause
-- *Purely conceptual*: we do *not* change the KEM procedures
+- *Purely conceptual*: combiner executes KEMs without modification
 
 
 == The Fujisaki--Okamoto transform
@@ -538,7 +539,7 @@
   } else {
     node((1, 0), none, width: 7.5em, height: 4em)
   },
-  fo-scheme(2, $hat(KEM)$, [IND-CCA]),
+  fo-scheme(2, $KEM$, [IND-CCA]),
   ..if split {
     (
       ..fo-step(0, 1, $sans("T")$, note: [derandomize]),
@@ -564,8 +565,7 @@
 
 == Our contributions
 
-- *Framework*: combined key $k := HRO(k_1, k_2, c_1, c_2)$, where some ciphertexts
-  may be left out
+- *Framework*: combined key $k$ hash of ciphertexts and both KEM keys.
   - Covers X-Wing (DH + ML-KEM), StarHunters, and a GHP combiner #pause
 - *FO + FO* (e.g. ML-KEM + HQC): IND-CCA security of $Comb$ from the _joint_ security of the
   underlying PKEs #pause
@@ -573,49 +573,51 @@
 
 == Search vs. decision games
 
-- *Search*: Eve must _find_ something, e.g. the decrypted message
+- *Search*: Eve must _output_ something, e.g. the decrypted message
   - Joint version $otensor$: find _both_ solutions #pause
-- *Decision*: Eve must _guess a bit_, slightly better than $1 \/ 2$
+- *Decision*: Eve needs to distinguish: returns a single _bit_
   - Joint version $oplus$: guess the _XOR_ of both bits #pause
   - Independent guesses: advantages multiply
   - Knowing only one of the bits gives no advantage
 
-== Joint security games
+// == Joint security games
 
-// Step 1: joint one-wayness (search: solve both). Step 2: joint
-// indistinguishability (decision: guess the XOR of both bits). Eve answers the
-// decision game with a single bit, so there are no answer arrows.
-#let ind-game(i) = {
-  let b = $b_#i$
-  (
-    body: [
-      *$PKE_#i$* \
-      $#b <- {0, 1}$ \
-      $c_#i^* <- Enc_#i (pk_#i, m_#b)$
-    ],
-    send: $pk_#i, c_#i^*$,
-    receive: none,
-  )
-}
-#let ow-game(i) = pke-game(
-  $PKE_#i$,
-  $m_#i^*$,
-  $c_#i^*$,
-  $cal(M)_#i$,
-  $Enc_#i$,
-  $pk_#i$,
-  $m_#i$,
-)
+// TODO: suggests things are happening sequentially
 
-#align(center, alternatives(
-  tensor-game(ow-game(1), ow-game(2)),
-  tensor-game(ind-game(1), ind-game(2)),
-))
+// // Step 1: joint one-wayness (search: solve both). Step 2: joint
+// // indistinguishability (decision: guess the XOR of both bits). Eve answers the
+// // decision game with a single bit, so there are no answer arrows.
+// #let ind-game(i) = {
+//   let b = $b_#i$
+//   (
+//     body: [
+//       *$PKE_#i$* \
+//       $#b <- {0, 1}$ \
+//       $c_#i^* <- Enc_#i (pk_#i, m_#b)$
+//     ],
+//     send: $pk_#i, c_#i^*$,
+//     receive: none,
+//   )
+// }
+// #let ow-game(i) = pke-game(
+//   $PKE_#i$,
+//   $m_#i^*$,
+//   $c_#i^*$,
+//   $cal(M)_#i$,
+//   $Enc_#i$,
+//   $pk_#i$,
+//   $m_#i$,
+// )
 
-#align(center, alternatives(
-  [$otensor"-"OWCPA$: *Win* if $m_1 = m_1^*$ _and_ $m_2 = m_2^*$],
-  [$oplus"-"INDCPA$: Eve outputs one bit $b'$, *win* if $b' = b_1 xor b_2$],
-))
+// #align(center, alternatives(
+//   tensor-game(ow-game(1), ow-game(2)),
+//   tensor-game(ind-game(1), ind-game(2)),
+// ))
+
+// #align(center, alternatives(
+//   [$otensor"-"OWCPA$: *Win* if $m_1 = m_1^*$ _and_ $m_2 = m_2^*$],
+//   [$oplus"-"INDCPA$: Eve outputs one bit $b'$, *win* if $b' = b_1 xor b_2$],
+// ))
 
 == Parallel FO transform
 
@@ -673,32 +675,28 @@
     Adv_Pi dot underbrace(q^2 \/ p, Adv_DH)
   $
 
-
-== Hardness of Diffie-Hellman in GGM
-
-- *Generic group*: Eve only sees random labels for group elements #pause
-- *Known form*: Eve's labels represent $g^(alpha + beta x)$, $alpha, beta$ known,
-  $x$ the secret #pause
-- *Collision*: same label for two different representations: solve for $x$
-  - Without a collision, Eve learns _almost_ nothing about $x$ #pause
-- *Statistical*: $q$ queries give $approx q^2$ collision opportunities
-  $ Adv_DH lt.eq q^2 \/ p $
-
 == Statistical meets computational
-
+ - *Our case*: Combining $DH$ (statistical in GGM) with search problem $Pi$ (computational) #pause
 - *Generic reduction*: run Eve many times until she breaks _both_ #pause
-- *Our case*: DH is _statistical_ (collisions), $Pi$ is _computational_ #pause
-- *Trick*: simulate DH, fix the DH secret _late_, _plant_ a collision
-  - The run looks like one where Eve broke DH
-  - Only $Pi$ is real: solved as often as when Eve really breaks DH
+- *Trick*: "force" Eve to win in the GGM, to extract solution to $Pi$
   $ Pr["both"] = Pr["DH"] dot Pr[Pi | "DH"] lt.eq Adv_DH dot Adv_Pi $ #pause
 
+// == Hardness of Diffie-Hellman in GGM
+
+// - *Generic group*: Eve only sees random labels for group elements #pause
+// - *Known form*: Eve's labels represent $g^(alpha + beta x)$, $alpha, beta$ known,
+//   $x$ the secret #pause
+// - *Collision*: same label for two different representations: solve for $x$
+//   - Without a collision, Eve learns _almost_ nothing about $x$ #pause
+// - *Statistical*: $q$ queries give $approx q^2$ collision opportunities
+//   $ Adv_DH lt.eq q^2 \/ p $
+  
 == Application to X-Wing
 
 - *X-Wing*: Diffie--Hellman + ML-KEM.
   #pause
-- *Search problem*: $Pi :=$ one-wayness of $hat(PKE)$, the underlying lattice PKE #pause
-- *Result*, for $q$ GGM queries
+- Let $Pi :=$ one-wayness of $hat(PKE)$, the underlying lattice PKE #pause
+- *GGM hardness of X-Wing*: for $q$ GGM queries
   $
     Adv_(sans("X-Wing"))^INDCCA lt.eq
     Adv_(tensor(DH, hat(PKE)))
@@ -712,14 +710,14 @@
   $
     Adv_Comb^INDCCA lt.eq
     Adv_(xored(PKE_1, PKE_2))^INDCPA
-  $
+  $ #pause
 - *FO + DH*, e.g. X-Wing: the hoped-for _product_ bound (GGM)
   $
     Adv_(sans("X-Wing"))^INDCCA lt.eq
     Adv_(tensor(DH, hat(PKE)))
     attach(lt.eq, t: "GGM")
     Adv_(hat(PKE))^OWCPA dot q^2 \/ p
-  $
+  $ #pause
 
 
 #align(center)[*Thank you for your attention!*]
