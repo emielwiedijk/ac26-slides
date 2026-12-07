@@ -8,6 +8,7 @@
 #set list(spacing: list-spacing)
 
 #show "Diffie-Hellman": [Diffie--Hellman]
+#show "Fujisaki-Okamoto": [Fujisaki--Okamoto]
 
 #show link: set text(blue)
 
@@ -111,12 +112,13 @@
 #let Comb = math.sans("Comb")
 // Subscripts for the two component KEMs (multi-letter names, so they are
 // looked up in math mode).
-#let DH = math.upright("DH")
-#let PQ = math.upright("PQ")
+#let DH = math.sans("DH")
+#let PQ = math.sans("PQ")
 // The joint assumption, before the joint games are introduced.
-#let joint = $Adv_(DH "'and' PQ")$
+#let joint = $Adv_(DH "and" PQ)$
 #let XWing = math.sans("X-Wing")
 #let MLKEM = math.sans("ML-KEM")
+#let MLPKE = math.sans("ML-PKE")
 // The FO transforms (single letters are not looked up in math mode, hence
 // the longer names).
 #let Ttr = math.sans("T")
@@ -126,8 +128,8 @@
 #let ggm-dh = $q^2 \/ p$
 // The X-Wing bound, on the X-Wing and the conclusion slides.
 #let xwing-bound = $
-  Adv_XWing^INDCCA lt.eq
-  Adv_(tensored(DH, hat(PKE)))
+  Adv_XWing^INDCCA attach(lt.eq, t: "parallel FO")
+  Adv_(tensored(DH, hat(PKE)))^OWCPA
   attach(lt.eq, t: "GGM")
   Adv_(hat(PKE))^OWCPA dot #ggm-dh
 $
@@ -303,8 +305,8 @@ $
 
 // Diffie-Hellman: pk = X = g^x, c = Y = g^y, k = g^(x y).
 #let dh-kem-args = (
-  [$x <- ZZ_p$, $X := g^x$ \ $k := B^x$],
-  [$y <- ZZ_p$, $B := g^y$ \ $k := X^y$],
+  [$x <- ZZ_p$, $X := g^x$ \ $k := Y^x$],
+  [$y <- ZZ_p$, $Y := g^y$ \ $k := X^y$],
   $X$,
   $Y$,
 )
@@ -398,7 +400,7 @@ $
 - *Goal*: Alice and Bob want to establish a shared key $k$ #pause
 - *Tool*: Key Encapsulation Mechanism (KEM) $= (KGen, Encap, Decap)$
 
-== Classical cryptography
+== Classical cryptography: Diffie-Hellman
 
 // The title does not give away the answer to the question in the first step.
 // Same picture as before; it becomes concrete in the second step. In the third
@@ -413,7 +415,7 @@ $
     "2": [
       #dh-kem-picture
       - *Question*: Which KEM should Alice and Bob use?
-      - *Diffie-Hellman*: $g$ generates a cyclic group $GG$ of prime order $p$
+      - *Diffie-Hellman (DH)*: $g$ generates a cyclic group $GG$ of prime order $p$
     ],
     "3": kem-picture(..dh-kem-args, bubble: [But what about \ quantum computers?]),
   ),
@@ -432,7 +434,7 @@ $
     "2": [
       #mlkem-picture()
       - *Post-quantum cryptography*: believed to resist quantum computers
-      - *ML-KEM*: NIST standardized lattice-based KEM
+      - *ML-KEM*: NIST-standardized lattice-based KEM
     ],
     "3": mlkem-picture(
       bubble: [But what if the lattice assumptions \ are weaker than we think?],
@@ -490,7 +492,7 @@ $
 
 #uncover("4-")[
   - *Barrier*: if $KEM_1 = KEM_2$ this would be hardness amplification
-    - Hard: known impossibility results #box[(Dodis et al., TCC '12)]
+    - Hard: known impossibility results @TCC:DJMW12
 ]
 
 // == Two post-quantum KEMs
@@ -543,15 +545,15 @@ $
 == Difficulties with black-box KEMs
 
 - *Challenge*: KEMs should have IND-CCA security:
-  - Reduction should simulate $Decap$ oracle.
-  - Relies on independent security proofs: difficult in a black box #pause
-- *Fujisaki--Okamoto (FO)*: focus on single proof technique
-  @PKC:FujOka99 @TCC:HofHovKil17.
+  - Each KEM simulates $Decap$ in its own proof. #pause
+  - No generic way to combine them.  #pause
+- *Fujisaki-Okamoto (FO)*: construction for IND-CCA @C:FujOka99 @TCC:HofHovKil17
+  - Analyse KEMs built from FO transformation.
   - Used by practically all post-quantum KEMs, e.g. ML-KEM and HQC #pause
-- *Purely conceptual*: combiner executes KEMs without modification
+- *Construction unchanged*: only the _proof_ uses the FO structure
 
 
-== The Fujisaki--Okamoto transform
+== The Fujisaki-Okamoto (FO) transform
 
 // Step 1: FO as a black box. Step 2: its two steps T and U (HHK, TCC '17).
 // Both pictures have three columns, so nothing moves between the steps.
@@ -590,13 +592,13 @@ $
 #let fo-pipeline(split) = diagram(
   spacing: 4em,
   edge-stroke: 0.8pt,
-  fo-scheme(0, $PKE$, [IND-CPA]),
+  fo-scheme(0, $PKE$, $INDCPA$),
   if split {
-    fo-scheme(1, $hat(PKE)$, [OW-CPA \ deterministic])
+    fo-scheme(1, $hat(PKE)$, [$OWCPA$ \ deterministic])
   } else {
     node((1, 0), none, width: 7.5em, height: 4em)
   },
-  fo-scheme(2, $KEM$, [IND-CCA]),
+  fo-scheme(2, $KEM$, $INDCCA$),
   ..if split {
     (
       ..fo-step(0, 1, $Ttr$, note: [derandomize]),
@@ -614,7 +616,7 @@ $
 #v(1fr)
 
 #uncover("3-")[
-  - *Our approach*: relate the security of $Comb$ to the _joint_ security of
+  - *Key idea*: relate the security of $Comb$ to the _joint_ security of
     the underlying PKEs
 ]
 
@@ -622,17 +624,20 @@ $
 
 == Our contributions
 
-- *Framework*: combined key $k$ hash of ciphertexts and both KEM keys.
-  - Based on @PKC:GiaHeuPoe18 covers X-Wing (DH + ML-KEM) / StarHunters. #pause
+- *Framework*: combined key $k$ is a hash of both KEM keys and (some~of) the
+  ciphertexts
+  - Generalizes @PKC:GiaHeuPoe18; covers X-Wing (DH + ML-KEM) @CiC:BCDKSV24
+    and StarHunters @Z:COSS26 #pause
 - *FO + FO* (e.g. ML-KEM + HQC): IND-CCA security of $Comb$ from the _joint_ security of the
   underlying PKEs #pause
-- *FO + DH*: breaking X-Wing requires breaking the underlying lattice PKE _and_ Diffie-Hellman.
+- *FO + DH*: breaking X-Wing requires breaking the underlying lattice PKE _and_
+  Diffie-Hellman
 
 == Joint security: search vs. decision games
 
 - *Search* (OW-CPA): Eve must _output_ something, e.g. the decrypted message
   - Joint version $otensor$: output _both_ solutions #pause
-- *Decision* (IND-CPA): Eve needs to distinguish: returns a single _bit_
+- *Decision* (IND-CPA): Eve must distinguish and returns a single _bit_
   - Joint version $oplus$: guess the _XOR_ of both bits #pause
   - Independent guesses: advantages multiply
   - Knowing only one of the bits gives no advantage
@@ -684,59 +689,69 @@ $
     from,
     to,
     "=>",
-    label: text(size: 0.75em, math.sans(label)),
+    label: text(size: 0.75em, label),
     label-side: left,
   )
   diagram(
     spacing: (3em, 1.2em),
     node-inset: 0.4em,
     edge-stroke: 0.8pt,
-    node((0, 0), [*FO transform* (HHK)]),
-    node((0, 1), $INDCPA of(PKE)$),
-    node((0, 2), $OWCPA of(hat(PKE))$),
-    node((0, 3), $INDCCA of(hat(KEM))$),
-    step((0, 1), (0, 2), "T"),
-    step((0, 2), (0, 3), "U"),
+    node((0, 0), [*FO transform* @TCC:HofHovKil17]),
+    node((0, 1), $INDCPA#of(PKE)$),
+    node((0, 2), $OWCPA#of($hat(PKE)$)$),
+    node((0, 3), $INDCCA#of(KEM)$),
+    step((0, 1), (0, 2), Ttr),
+    step((0, 2), (0, 3), Utr),
     node((1, 0), [*Our parallel FO transform*]),
-    node((1, 1), $oplus"-"INDCPA of(PKE_1\, PKE_2)$),
-    node((1, 2), $otensor"-"OWCPA of(hat(PKE)_1\, hat(PKE)_2)$),
-    node((1, 3), $INDCCA of(Comb of(hat(KEM)_1\, hat(KEM)_2))$),
-    step((1, 1), (1, 2), "parallel T"),
-    step((1, 2), (1, 3), "parallel U"),
+    node((1, 1), $oplus"-"INDCPA#of($PKE_1, PKE_2$)$),
+    node((1, 2), $otensor"-"OWCPA#of($hat(PKE)_1, hat(PKE)_2$)$),
+    node((1, 3), $INDCCA#of($Comb#of($KEM_1, KEM_2$)$)$),
+    step((1, 1), (1, 2), [parallel $Ttr$]),
+    step((1, 2), (1, 3), [parallel $Utr$]),
   )
 }
 
 #align(center, text(size: 0.8em, overview))
 
 #pause
-- *Difficulty*: FO proofs abort once Eve queries the challenge key
-  - Jointly, Eve may query only _one_ component: existing reductions fail
+- *Difficulty*: FO proofs abort once Eve queries the challenge message
+  - Eve queries only _one_ component: we cannot abort! #pause
 
-== Hybrid combiners: DH + FO
+== X-Wing: FO + DH
 
 - *X-Wing*: Diffie-Hellman + ML-KEM, but DH is _not_ FO-based #pause
-- *Observation*: hashing the DH key is similar to the U transform.
+- *Observation*: hashing the DH key is similar to the $Utr$ transform
   $ XWing approx Comb[Utr[DH], MLKEM] $ #pause
-- *Same proof*: IND-CCA security of X-Wing from the _joint_ one-wayness of DH and the underlying lattice PKE.
+- *Same proof*: IND-CCA security of X-Wing from the _joint_ assumption
+$
+  Adv_XWing^INDCCA attach(lt.eq, t: "parallel FO")
+  Adv_(tensored(DH, hat(MLPKE)))^OWCPA
+$
 
 == The generic group model: product bound
 
-- *Product bound for X-Wing*: proof in an idealised model #pause
-- *Generic group model (GGM)*: group elements are random encodings, accessed
-  only through an oracle #pause
+- *Product bound for X-Wing*: proof in an idealized model #pause
+- *Generic group model (GGM)*: group elements are random encodings, group operation through an oracle @EC:Shoup97 #pause
 // Theorem 2 of the paper.
-- *Theorem*: _any_ computational search problem $Pi$ gets a product bound with
-  Diffie-Hellman with $q$ queries to GGM
+- *Theorem*: for _any_ computational search problem $Pi$ and Eve making $q$
+  group queries
   $
     Adv_(tensored(DH, Pi)) lt.eq
     Adv_Pi dot underbrace(#ggm-dh, Adv_DH)
   $
 
-== Statistical meets computational
-- *Our case*: combining $DH$ (statistical in GGM) with search problem $Pi$ (computational) #pause
-- *Generic reduction*: run Eve many times until she breaks _both_ #pause
-- *Trick*: "force" Eve to win in the GGM, to extract solution to $Pi$
-  $ Pr["both"] = Pr["DH"] dot Pr[Pi | "DH"] lt.eq Adv_DH dot Adv_Pi $ #pause
+== Proof idea: statistical meets computational
+
+- *Generic approach*: run Eve $approx 1 \/ (Adv_DH dot Adv_Pi)$ times until
+  she breaks _both_ #pause
+- *GGM approach*: reduction $cal(B)$ simulates the GGM,
+  so Eve can solve DH: her view is a real run _conditioned_ on solving DH
+  $
+    Pr[DH "and" Pi] & = underbrace(Pr[DH], lt.eq Adv_DH)
+                      dot underbrace(Pr[Pi | DH], = Pr[cal(B) "solves" Pi] lt.eq Adv_Pi) \
+                    & <= Pr[DH] dot.c Pr[Pi]
+  $
+- *Efficient*: $cal(B)$ runs Eve only once: no loss in running time!
 
 // == Hardness of Diffie-Hellman in GGM
 
@@ -750,8 +765,8 @@ $
 
 == Application to X-Wing
 
-- *X-Wing*: Diffie-Hellman + ML-KEM.
-  #pause
+- *Recall*: IND-CCA security of X-Wing from the _joint_ one-wayness of $DH$ and
+  the lattice-based PKE. #pause
 - Let $Pi :=$ one-wayness of $hat(PKE)$, the underlying lattice PKE #pause
 - *GGM hardness of X-Wing*: for $q$ GGM queries
   #xwing-bound
@@ -770,4 +785,4 @@ $
 #align(center)[*Thank you for your attention!*]
 
 == Bibliography
-#bibliography("combiners.bib")
+#text(size: 0.5em, columns(2, gutter: 1.5em, bibliography("combiners.bib", title: none)))
