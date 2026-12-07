@@ -355,8 +355,9 @@
 - *Goal*: Alice and Bob want to establish a shared key $k$ #pause
 - *Tool*: Key Encapsulation Mechanism (KEM) $= (KGen, Encap, Decap)$
 
-== Diffie-Hellman
+== Classical cryptography
 
+// The title does not give away the answer to the question in the first step.
 // Same picture as before; it becomes concrete in the second step. In the third
 // step Alice speaks up, in the space where the bullets were.
 // The alternatives take the space of the largest one, so nothing moves.
@@ -398,7 +399,7 @@
   position: top + left,
 )
 
-== KEM combiners
+== KEM combiners: use both!
 
 // Subscripts for the two component KEMs (multi-letter names, so they are
 // looked up in math mode).
@@ -416,16 +417,15 @@
 #generic-kem-picture
 
 
-- *Combiner*: run both KEMs, hash their keys
-  - Security "best of both worlds"!
+- *Combiner*: run both KEMs, security "best of both worlds"!
 
 == Formal security of combiners
 
 #let Adv = math.sans("Adv")
 #let Comb = math.sans("Comb")
 
-- *Combiner*: $Comb$, built from the two KEMs $DH$ and $PQ$
-- *Advantage* $Adv_"KEM"$: how well an efficient adversary can break KEM
+- *Combiner*: $Comb$, built from the two KEMs based on $DH$ and $PQ$
+- *Advantage* $Adv_KEM$: how well an efficient adversary can break KEM
 
 // The classical guarantee and the hope side by side, for the contrast: light
 // fills with a darker border, so the black text stays readable.
@@ -451,10 +451,6 @@
     $ Adv_Comb lt.eq Adv_DH dot Adv_PQ $
   ]),
 )
-
-#uncover("4-")[
-  - *Product bound*: hard in general #box[(Dodis et al., TCC '12)]
-]
 
 // == Two post-quantum KEMs
 
@@ -482,19 +478,36 @@
 
 == Our approach: joint security
 
-#let joint = $Adv_(DH "and lattice")$
+#let joint = $Adv_(DH "'and' PQ")$
 
-- *Assumptions*: each KEM rests on a security assumption
+- *Abstract*: more abstractly we would like $ Adv_(Comb[KEM_1, KEM_2]) lt.eq Adv_(KEM_1) dot.c Adv_(KEM_2) $ #pause hard in general #box[(Dodis et al., TCC '12)] #pause
+- *Assumptions*: each KEM rests on a security assumption, so $ Adv_(KEM_1) <= Adv_(DH),
+  quad Adv_(KEM_2) <= Adv_(PQ) $
 - *Idea*: reduce $Comb$ to a _joint_ assumption on both
-  $ Adv_Comb lt.eq joint $ #pause
-  #pause
-- *Never worse*: $joint lt.eq min {Adv_DH, Adv_"lattice"}$ #pause
-- *Potentially much better*: for unrelated assumptions
-  $ joint approx Adv_DH dot Adv_PQ $
+  $ Adv_(Comb[KEM_1, KEM_2]) lt.eq joint #pause attach(approx, t: "heuristically") Adv_DH dot Adv_PQ $
+
+== Standard vs. joint security
+
+// Same boxes as on "Formal security of combiners".
+#v(1fr)
+#grid(
+  columns: (1fr, 1fr),
+  column-gutter: 1em,
+  align: center,
+  guarantee-box(rgb("#eef2f7"), rgb("#7f97ad"))[
+    #text(size: 0.85em)[*Standard*: one assumption]
+    $ Adv_Comb lt.eq min {Adv_DH, Adv_PQ} $
+  ],
+  uncover("2-", guarantee-box(rgb("#eaf6ec"), rgb("#5f9e6e"))[
+    #text(size: 0.85em)[*Our goal*: joint assumption]
+    $ Adv_Comb lt.eq joint $
+  ]),
+)
+#v(1fr)
 
 == Difficulties with black-box KEMs
 
-- *Challenge*: KEMs should have IND-CCA security: 
+- *Challenge*: KEMs should have IND-CCA security:
   - Reduction should simulate $Decap(c_1, c_2)$.
   - Relies on independent security proofs: difficult in a black box #pause
 - *Analysis*: focus on a single proof technique: the
@@ -685,7 +698,7 @@
   $
 
 == Statistical meets computational
- - *Our case*: Combining $DH$ (statistical in GGM) with search problem $Pi$ (computational) #pause
+- *Our case*: Combining $DH$ (statistical in GGM) with search problem $Pi$ (computational) #pause
 - *Generic reduction*: run Eve many times until she breaks _both_ #pause
 - *Trick*: "force" Eve to win in the GGM, to extract solution to $Pi$
   $ Pr["both"] = Pr["DH"] dot Pr[Pi | "DH"] lt.eq Adv_DH dot Adv_Pi $ #pause
@@ -699,7 +712,7 @@
 //   - Without a collision, Eve learns _almost_ nothing about $x$ #pause
 // - *Statistical*: $q$ queries give $approx q^2$ collision opportunities
 //   $ Adv_DH lt.eq q^2 \/ p $
-  
+
 == Application to X-Wing
 
 - *X-Wing*: Diffie--Hellman + ML-KEM.
