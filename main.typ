@@ -162,24 +162,29 @@
   party((2, 0), "images/bob.png", <bob>, [Bob], bob),
   // Positive shifts: the public key goes on top, the ciphertext below it.
   // Both labels sit above their arrow (for a leftward arrow, that is "right").
-  edge(
-    <alice>,
-    <bob>,
-    "-|>",
-    label: text(size: 0.8em, pk-label),
-    shift: 0.8em,
-    label-side: left,
-    label-sep: 0.1em,
-  ),
-  edge(
-    <bob>,
-    <alice>,
-    "-|>",
-    label: text(size: 0.8em, c-label),
-    shift: 0.8em,
-    label-side: right,
-    label-sep: 0.1em,
-  ),
+  // With `none` for both labels, no arrows are drawn.
+  ..if pk-label != none or c-label != none {
+    (
+      edge(
+        <alice>,
+        <bob>,
+        "-|>",
+        label: text(size: 0.8em, pk-label),
+        shift: 0.8em,
+        label-side: left,
+        label-sep: 0.1em,
+      ),
+      edge(
+        <bob>,
+        <alice>,
+        "-|>",
+        label: text(size: 0.8em, c-label),
+        shift: 0.8em,
+        label-side: right,
+        label-sep: 0.1em,
+      ),
+    )
+  },
   node(
     (1, 0.55),
     stack(
@@ -341,7 +346,11 @@
 
 == Context
 
-#generic-kem-picture
+// The KEM algorithms and messages appear only once the KEM is defined.
+#alternatives(
+  kem-picture([], [], none, none),
+  generic-kem-picture,
+)
 
 - *Goal*: Alice and Bob want to establish a shared key $k$ #pause
 - *Tool*: Key Encapsulation Mechanism (KEM) $= (KGen, Encap, Decap)$
