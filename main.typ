@@ -118,7 +118,6 @@
 #let joint = $Adv_(DH "and" PQ)$
 #let XWing = math.sans("X-Wing")
 #let MLKEM = math.sans("ML-KEM")
-#let MLPKE = math.sans("ML-PKE")
 // The FO transforms (single letters are not looked up in math mode, hence
 // the longer names).
 #let Ttr = math.sans("T")
@@ -135,15 +134,19 @@
 $
 
 // The classical guarantee and the hope side by side, for the contrast: light
-// fills with a darker border, so the black text stays readable.
-#let guarantee-box(fill, stroke, body) = block(
+// fills with a darker border, so the black text stays readable. The sizes are
+// set here, so the boxes look the same on every slide.
+#let guarantee-box(fill, stroke, title, formula) = block(
   width: 100%,
   height: 4.4em,
   inset: (x: 0.6em, y: 0.6em),
   radius: 6pt,
   fill: fill,
   stroke: 1pt + stroke,
-  align(center + top, body),
+  align(center + top)[
+    #text(size: 0.85em, title)
+    #text(size: 0.9em, formula)
+  ],
 )
 #let standard-box = guarantee-box.with(rgb("#eef2f7"), rgb("#7f97ad"))
 #let hope-box = guarantee-box.with(rgb("#eaf6ec"), rgb("#5f9e6e"))
@@ -468,7 +471,7 @@ $
 #kem-picture(..combiner-args, pic-height: 3em, box-height: 10em)
 
 
-- *Combiner*: run both KEMs @PKC:GiaHeuPoe18#pause, security "best of both worlds"!
+- *Combiner*: run both KEMs @PKC:GiaHeuPoe18, security "best of both worlds"!
 
 == Formalization of combiners: "best of both worlds"
 
@@ -480,14 +483,14 @@ $
   columns: (1fr, 1fr),
   column-gutter: 1em,
   align: center,
-  uncover("2-", standard-box[
-    #text(size: 0.85em)[*Standard*: strongest component]
-    #text(size: 0.9em)[$ Adv_Comb lt.eq min {Adv_(KEM_1), Adv_(KEM_2)} $]
-  ]),
-  uncover("3-", hope-box[
-    #text(size: 0.85em)[*Hope*: both components]
-    #text(size: 0.9em)[$ Adv_Comb lt.eq Adv_(KEM_1) dot Adv_(KEM_2) $]
-  ]),
+  uncover("2-", standard-box(
+    [*Standard*: strongest component],
+    $ Adv_Comb lt.eq min {Adv_(KEM_1), Adv_(KEM_2)} $,
+  )),
+  uncover("3-", hope-box(
+    [*Hope*: both components],
+    $ Adv_Comb lt.eq Adv_(KEM_1) dot Adv_(KEM_2) $,
+  )),
 )
 
 #uncover("4-")[
@@ -528,14 +531,14 @@ $
   columns: (1fr, 1fr),
   column-gutter: 1em,
   align: center,
-  standard-box[
-    #text(size: 0.85em)[*Standard*: one assumption]
-    $ Adv_Comb lt.eq min {Adv_DH, Adv_PQ} $
-  ],
-  uncover("2-", hope-box[
-    #text(size: 0.85em)[*Our goal*: joint assumption]
-    $ Adv_Comb lt.eq joint $
-  ]),
+  standard-box(
+    [*Standard*: one assumption],
+    $ Adv_Comb lt.eq min {Adv_DH, Adv_PQ} $,
+  ),
+  uncover("2-", hope-box(
+    [*Our goal*: joint assumption],
+    $ Adv_Comb lt.eq joint $,
+  )),
 )
 
 #uncover("3-")[
@@ -544,11 +547,11 @@ $
 
 == Difficulties with black-box KEMs
 
-- *Challenge*: KEMs should have IND-CCA security:
+- *Challenge*: KEMs should have $INDCCA$ security:
   - Each KEM simulates $Decap$ in its own proof. #pause
   - No generic way to combine them.  #pause
-- *Fujisaki-Okamoto (FO)*: construction for IND-CCA @C:FujOka99 @TCC:HofHovKil17
-  - Analyse KEMs built from FO transformation.
+- *Fujisaki-Okamoto (FO)*: construction for $INDCCA$ @C:FujOka99 @TCC:HofHovKil17
+  - Analyze KEMs built from the FO transform.
   - Used by practically all post-quantum KEMs, e.g. ML-KEM and HQC #pause
 - *Construction unchanged*: only the _proof_ uses the FO structure
 
@@ -628,16 +631,16 @@ $
   ciphertexts
   - Generalizes @PKC:GiaHeuPoe18; covers X-Wing (DH + ML-KEM) @CiC:BCDKSV24
     and StarHunters @Z:COSS26 #pause
-- *FO + FO* (e.g. ML-KEM + HQC): IND-CCA security of $Comb$ from the _joint_ security of the
+- *FO + FO* (e.g. ML-KEM + HQC): $INDCCA$ security of $Comb$ from the _joint_ security of the
   underlying PKEs #pause
 - *FO + DH*: breaking X-Wing requires breaking the underlying lattice PKE _and_
   Diffie-Hellman
 
 == Joint security: search vs. decision games
 
-- *Search* (OW-CPA): Eve must _output_ something, e.g. the decrypted message
+- *Search* ($OWCPA$): Eve must _output_ something, e.g. the decrypted message
   - Joint version $otensor$: output _both_ solutions #pause
-- *Decision* (IND-CPA): Eve must distinguish and returns a single _bit_
+- *Decision* ($INDCPA$): Eve must distinguish and return a single _bit_
   - Joint version $oplus$: guess the _XOR_ of both bits #pause
   - Independent guesses: advantages multiply
   - Knowing only one of the bits gives no advantage
@@ -715,17 +718,18 @@ $
 
 #pause
 - *Difficulty*: FO proofs abort once Eve queries the challenge message
-  - Eve queries only _one_ component: we cannot abort! #pause
+  - Eve queries only _one_ component: we cannot abort!
 
 == X-Wing: FO + DH
 
 - *X-Wing*: Diffie-Hellman + ML-KEM, but DH is _not_ FO-based #pause
 - *Observation*: hashing the DH key is similar to the $Utr$ transform
   $ XWing approx Comb[Utr[DH], MLKEM] $ #pause
-- *Same proof*: IND-CCA security of X-Wing from the _joint_ assumption
+- *Same proof*: $INDCCA$ security of X-Wing from the _joint_ assumption,
+  with $hat(PKE)$ the lattice PKE inside ML-KEM
 $
   Adv_XWing^INDCCA attach(lt.eq, t: "parallel FO")
-  Adv_(tensored(DH, hat(MLPKE)))^OWCPA
+  Adv_(tensored(DH, hat(PKE)))^OWCPA
 $
 
 == The generic group model: product bound
@@ -743,15 +747,15 @@ $
 == Proof idea: statistical meets computational
 
 - *Generic approach*: run Eve $approx 1 \/ (Adv_DH dot Adv_Pi)$ times until
-  she breaks _both_ #pause
-- *GGM approach*: reduction $cal(B)$ simulates the GGM,
-  so Eve can solve DH: her view is a real run _conditioned_ on solving DH
+  she breaks _both_ (the event $S_DH and S_Pi$) #pause
+- *GGM approach*: reduction $cal(B)$ simulates the GGM
+  such that Eve solves DH ($S_DH$): her view is a real run _conditioned_ on solving DH
   $
-    Pr[DH "and" Pi] & = underbrace(Pr[DH], lt.eq Adv_DH)
-                      dot underbrace(Pr[Pi | DH], = Pr[cal(B) "solves" Pi] lt.eq Adv_Pi) \
-                    & <= Pr[DH] dot.c Pr[Pi]
+    Adv_(tensored(DH, Pi)) = Pr[S_DH and S_Pi] & = underbrace(Pr[S_DH], lt.eq Adv_DH)
+                                                 dot underbrace(Pr[S_Pi | S_DH], = Pr[cal(B) "solves" Pi] lt.eq Adv_Pi) \
+                                               & lt.eq Adv_DH dot Adv_Pi
   $
-- *Efficient*: $cal(B)$ runs Eve only once: no loss in running time!
+- *Efficient*: $cal(B)$ runs Eve only once: (almost) no loss in running time!
 
 // == Hardness of Diffie-Hellman in GGM
 
@@ -765,8 +769,6 @@ $
 
 == Application to X-Wing
 
-- *Recall*: IND-CCA security of X-Wing from the _joint_ one-wayness of $DH$ and
-  the lattice-based PKE. #pause
 - Let $Pi :=$ one-wayness of $hat(PKE)$, the underlying lattice PKE #pause
 - *GGM hardness of X-Wing*: for $q$ GGM queries
   #xwing-bound
